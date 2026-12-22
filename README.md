@@ -1,93 +1,89 @@
-# coding_game
+# JEMS Coding Game
 
+Plateforme de challenges techniques chronométrés pour les consultants JEMS.
+Premier challenge : **QCM Data Engineer — Databricks** (84 questions : Spark, Databricks & Delta, SQL, modélisation, qualité, Power BI, mises en situation).
 
+🌐 Production : http://192.168.30.60:8780 · Espace manager : http://192.168.30.60:8780/admin
 
-## Getting started
+## Fonctionnement
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+**Manager (administrateur)**
+1. Se connecte sur `/admin`.
+2. Clique sur **+ Nouveau** : questionnaire, prénom, nom, email (optionnel), nombre de questions (tirage aléatoire ou toutes), durée maximale (optionnelle), ordre mélangé.
+3. Un **lien unique** est généré : à copier, envoyer par email ou partager.
+4. Suit en direct : statut (à faire / en cours / terminé), score, temps global, **temps par question**, réponses données vs bonnes réponses, erreurs, résultats **par thème**, correction de chaque question. Export CSV global et par consultant.
+5. Onglet **Questionnaires** : import d'un nouveau QCM depuis Excel (même modèle que le QCM Databricks) pour challenger sur d'autres technologies.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+**Consultant**
+1. Ouvre son lien, voit les règles, clique sur **Démarrer**.
+2. Répond question par question : compteur global (ou compte à rebours si durée max) + compteur par question. Pas de retour en arrière, aucune indication juste/faux.
+3. À la fin : score global et message indiquant que tout a été transmis au manager JEMS.
 
-## Add your files
+Le lien est à usage unique : après la fin, il n'affiche que le résultat. En cas de rechargement de la page, le consultant reprend là où il en était (le chrono continue). Les bonnes réponses ne sont jamais envoyées au navigateur du consultant, et les temps sont mesurés côté serveur.
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Stack
+
+- Node.js 22, Express, SQLite intégré à Node (`node:sqlite`), aucune étape de build front.
+- Front HTML/CSS/JS, mobile first, charte JEMS (Open Sans, rose `#ff4c89` / orange `#ff7d55` / jaune `#ffbd11`).
+- Docker + docker compose, données dans le volume `coding_game_data`.
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.jems-group.com/wdemirdjian/coding_game.git
-git branch -M main
-git push -uf origin main
+src/        serveur (app.js = API, db.js, importXlsx.js, mailer.js)
+public/     pages : index, quiz (consultant), admin (manager)
+data/quizzes/   questionnaires livrés avec l'app (JSON)
+test/       tests de bout en bout (node --test)
 ```
 
-## Integrate with your tools
+## En local
 
-* [Set up project integrations](https://gitlab.jems-group.com/wdemirdjian/coding_game/-/settings/integrations)
+```bash
+npm install
+npm run dev        # http://localhost:3000 — admin / admin
+npm test
+```
 
-## Collaborate with your team
+## Déploiement (publication par tag)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Chaque tag `vX.Y.Z` poussé sur GitLab lance : tests dans Docker → build de l'image → `docker compose up -d` sur le serveur → vérification `/healthz`.
 
-## Test and Deploy
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
 
-Use the built-in continuous integration in GitLab.
+### Mise en place (une seule fois)
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+1. **Runner sur le serveur** : dans GitLab, *Settings > CI/CD > Runners > New project runner*, tag `coding-game`. Puis sur 192.168.30.60 :
+   ```bash
+   sudo bash deploy/setup-runner.sh glrt-XXXXXXXX
+   ```
+   (installe Docker si besoin, installe et enregistre un runner *shell*, et l'ajoute au groupe docker).
+2. **Variables CI/CD** (*Settings > CI/CD > Variables*, cochées *Masked*) :
 
-***
+   | Variable | Obligatoire | Exemple |
+   |---|---|---|
+   | `ADMIN_PASSWORD` | oui | mot de passe de l'espace manager |
+   | `SESSION_SECRET` | oui | `openssl rand -hex 32` |
+   | `ADMIN_USER` | non | `admin` |
+   | `PUBLIC_URL` | non | `http://192.168.30.60:8780` |
+   | `APP_PORT` | non | `8780` (le 8765 est déjà pris sur le serveur) |
+   | `NOTIFY_TO` + `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | non | email envoyé au manager à chaque challenge terminé |
 
-# Editing this README
+3. Pousser un tag.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Sans SMTP, les résultats restent consultables dans l'espace manager (et sont tracés dans les logs du conteneur).
 
-## Suggestions for a good README
+### Exploitation
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```bash
+docker logs -f coding-game                     # logs
+docker compose -p coding_game ps               # état
+docker run --rm -v coding_game_data:/d -v $PWD:/b alpine cp /d/coding-game.db /b/backup.db   # sauvegarde
+```
 
-## Name
-Choose a self-explaining name for your project.
+## Ajouter un questionnaire
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+- **Depuis l'interface** : onglet *Questionnaires* > importer un `.xlsx` au format du modèle (colonnes `N°, Thème, Notion, Niveau, Question, Code ou données, Réponse A–D, Bonne(s) réponse(s), Correction`). Plusieurs bonnes réponses : `A, C`.
+- **Dans le code** : déposer un JSON dans `data/quizzes/` (voir `databricks-data-engineer.json`), chargé au démarrage.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Une question est comptée juste uniquement si **toutes** les bonnes réponses (et seulement elles) sont cochées.

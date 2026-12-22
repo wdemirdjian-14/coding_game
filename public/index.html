@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ff4c89" />
+  <title>JEMS Coding Game</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/jems.css" />
+</head>
+<body>
+  <div class="grad-bar"></div>
+  <header class="topbar"><div class="topbar-inner">
+    <span class="brand"><span class="brand-mark">jems</span><span class="brand-sub">Coding Game</span></span>
+    <a class="btn btn-ghost btn-sm" href="/admin">Espace manager</a>
+  </div></header>
+  <main class="wrap">
+    <div class="card hero">
+      <div class="hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></div>
+      <div class="eyebrow">Challenges techniques</div>
+      <h1>Mesurez-vous à la technologie</h1>
+      <p class="muted">QCM chronométrés pour les consultants JEMS. Vous avez reçu un lien personnel ? Ouvrez-le directement, ou collez-le ci-dessous.</p>
+      <form id="f" style="margin-top:20px;text-align:left">
+        <label class="field"><span>Votre lien ou code d’accès</span><input class="input" id="code" placeholder="https://…/q/xxxx ou xxxx" autocomplete="off" required /></label>
+        <button class="btn btn-primary btn-block">Accéder à mon challenge</button>
+      </form>
+    </div>
+    <p class="footer">© JEMS Group</p>
+  </main>
+  <script>
+    document.getElementById('f').onsubmit = (e) => {
+      e.preventDefault();
+      const v = document.getElementById('code').value.trim();
+      const t = v.split('/q/').pop().split(/[?#/]/)[0];
+      if (t) location.href = '/q/' + encodeURIComponent(t);
+    };
+  </script>
+</body>
+</html>

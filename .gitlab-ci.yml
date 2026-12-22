@@ -1,0 +1,67 @@
+# Publication par tag : `git tag v1.2.0 && git push origin v1.2.0`
+# -> tests dans Docker, puis déploiement automatique sur le serveur JEMS (192.168.30.60:8780).
+#
+# Prérequis (une seule fois) : un GitLab Runner "shell" installé sur 192.168.30.60,
+# enregistré sur ce projet avec le tag `coding-game`, et l'utilisateur gitlab-runner dans le groupe docker.
+# Variables CI/CD à définir (Settings > CI/CD > Variables, "Masked") :
+#   ADMIN_PASSWORD (obligatoire), SESSION_SECRET (obligatoire)
+#   ADMIN_USER, PUBLIC_URL, APP_PORT, NOTIFY_TO, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM (optionnels)
+
+stages: [test, deploy]
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+default:
+  tags: [coding-game]
+
+variables:
+  APP_VERSION: ${CI_COMMIT_TAG}
+
+test:
+  stage: test
+  script:
+    - docker build --target test -t jems/coding-game:test-${CI_PIPELINE_ID} .
+  after_script:
+    - docker image rm jems/coding-game:test-${CI_PIPELINE_ID} || true
+
+deploy:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+  environment:
+    name: production
+    url: http://192.168.30.60:8780
+  resource_group: production
+  script:
+    - test -n "$ADMIN_PASSWORD" || (echo "Variable CI ADMIN_PASSWORD manquante" && exit 1)
+    - test -n "$SESSION_SECRET" || (echo "Variable CI SESSION_SECRET manquante" && exit 1)
+    - export APP_VERSION="${CI_COMMIT_TAG#v}" APP_PORT="${APP_PORT:-8780}"
+    - |
+      umask 077
+      cat > .env <<ENV
+      ADMIN_USER=${ADMIN_USER:-admin}
+      ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      SESSION_SECRET=${SESSION_SECRET}
+      PUBLIC_URL=${PUBLIC_URL:-http://192.168.30.60:8780}
+      NOTIFY_TO=${NOTIFY_TO:-}
+      SMTP_HOST=${SMTP_HOST:-}
+      SMTP_PORT=${SMTP_PORT:-587}
+      SMTP_USER=${SMTP_USER:-}
+      SMTP_PASS=${SMTP_PASS:-}
+      SMTP_FROM=${SMTP_FROM:-coding-game@jems-group.com}
+      ENV
+    - docker compose -p coding_game build
+    - docker compose -p coding_game up -d --remove-orphans
+    - |
+      for i in $(seq 1 30); do
+        if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" 2>/dev/null || wget -qO- "http://127.0.0.1:${APP_PORT}/healthz" 2>/dev/null; then echo; echo "Déployé : v${APP_VERSION}"; exit 0; fi
+        sleep 2
+      done
+      docker logs --tail 50 coding-game; exit 1
+    - docker image prune -f || true
+  after_script:
+    - rm -f .env

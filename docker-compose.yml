@@ -1,0 +1,18 @@
+services:
+  coding-game:
+    image: jems/coding-game:${APP_VERSION:-latest}
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    container_name: coding-game
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${APP_PORT:-8780}:3000"
+    volumes:
+      - coding_game_data:/app/var
+
+volumes:
+  coding_game_data:
+    name: coding_game_data

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ff4c89" />
+  <meta name="robots" content="noindex" />
+  <title>Espace manager — JEMS Coding Game</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/jems.css" />
+</head>
+<body>
+  <div class="grad-bar"></div>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="#/"><span class="brand-mark">jems</span><span class="brand-sub">Manager</span></a>
+    <div id="userBox" hidden style="display:flex;gap:8px;align-items:center">
+      <button class="btn btn-primary btn-sm" id="newBtn">+ Nouveau</button>
+      <button class="btn btn-link small" id="logoutBtn">Déconnexion</button>
+    </div>
+  </div></header>
+  <main class="wrap wrap-wide" id="app"><div class="spinner"></div></main>
+  <script src="/js/common.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

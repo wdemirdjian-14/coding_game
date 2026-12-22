@@ -1,0 +1,1631 @@
+{
+ "slug": "databricks-data-engineer",
+ "name": "QCM Data Engineer — Databricks",
+ "technology": "Databricks",
+ "description": "Spark, Databricks & Delta, SQL, modélisation, qualité, Power BI et mises en situation.",
+ "questions": [
+  {
+   "id": 1,
+   "theme": "Logique et mises en situation",
+   "notion": "Baisse des ventes signalée par le métier",
+   "level": "Essentiel",
+   "question": "Le métier t'annonce que « les ventes ont baissé » dans le dashboard. Que fais-tu en priorité ?",
+   "code": null,
+   "options": [
+    "Je réponds que la baisse est réelle, puisque les jobs de la nuit sont tous passés en succès",
+    "Je relance tout le pipeline en full refresh, puis je demande au métier si le chiffre a changé",
+    "Je qualifie l'écart (périmètre, période, KPI), puis je vérifie la donnée de la source au rapport",
+    "J'optimise les requêtes du dashboard, puis je vide le cache pour forcer un rafraîchissement"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "D'abord cadrer : quel indicateur, quelle période, quel périmètre, par rapport à quoi. Ensuite trancher entre incident de données (fraîcheur, volumétrie, doublons, magasin manquant, jointure ou filtre modifié) et baisse réelle, en remontant Gold → Silver → Bronze → source. Un job en succès ne prouve pas que la donnée est complète."
+  },
+  {
+   "id": 2,
+   "theme": "Logique et mises en situation",
+   "notion": "Baisse des ventes signalée par le métier",
+   "level": "Confirmé",
+   "question": "Les ventes du jour chutent de 30 % dans la table Gold. Quels contrôles permettent de distinguer un problème de données d'une vraie baisse ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Lancer un OPTIMIZE sur la table Gold pour corriger les lignes manquantes",
+    "Comparer le nombre de lignes et de magasins reçus avec celui des jours précédents",
+    "Augmenter la taille du cluster pour voir si le total de la journée change",
+    "Rapprocher le total Gold du total de la source pour la même journée"
+   ],
+   "answer": [
+    "B",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Volumétrie par magasin et rapprochement avec la source isolent vite une ingestion incomplète. La taille du cluster et OPTIMIZE agissent sur la performance et le rangement des fichiers, jamais sur le contenu des données."
+  },
+  {
+   "id": 3,
+   "theme": "Logique et mises en situation",
+   "notion": "Job qui passe de 20 min à 3 h",
+   "level": "Essentiel",
+   "question": "Un job Spark quotidien passe de 20 minutes à 3 heures. Par quoi commences-tu ?",
+   "code": null,
+   "options": [
+    "Doubler le nombre de workers du cluster, puis relancer le job pour voir si le temps diminue",
+    "Réécrire en RDD la transformation la plus longue, pour contourner l'optimiseur Catalyst",
+    "Comparer les deux runs dans la Spark UI : volumes, stages lents, skew, spill, plan d'exécution",
+    "Ajouter un cache() après chaque transformation, pour éviter les recalculs entre les stages"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "On diagnostique avant d'agir : qu'est-ce qui a changé (volume, code, plan, configuration, cluster, runtime) et quel stage explique l'écart ? Agrandir le cluster ne corrige pas un skew : une seule tâche surchargée restera aussi lente."
+  },
+  {
+   "id": 4,
+   "theme": "Logique et mises en situation",
+   "notion": "Job qui passe de 20 min à 3 h",
+   "level": "Confirmé",
+   "question": "Quelles causes peuvent expliquer qu'un job passe brutalement de 20 min à 3 h sans changement de code ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Un référentiel a dépassé le seuil de broadcast et la jointure est devenue un sort-merge join",
+    "La table source s'est fragmentée en un très grand nombre de petits fichiers",
+    "Une clé de jointure est devenue très dominante et concentre les lignes dans une partition",
+    "Le nombre de commentaires sur les colonnes de la table a augmenté dans Unity Catalog"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "C"
+   ],
+   "multiple": true,
+   "explanation": "Changement de plan, skew et petits fichiers sont trois grands classiques. Les commentaires sont de simples métadonnées descriptives. Autres pistes : instances spot perdues, contention sur le cluster, statistiques obsolètes, retraitement complet au lieu d'incrémental."
+  },
+  {
+   "id": 5,
+   "theme": "Logique et mises en situation",
+   "notion": "Grosse table + référentiel",
+   "level": "Essentiel",
+   "question": "Tu joins une table de ventes de 2 To à un référentiel magasins de 5 Mo. Quelle stratégie vises-tu ?",
+   "code": null,
+   "options": [
+    "Un produit cartésien, suivi d'un filtre sur la clé magasin",
+    "Un sort-merge join, en triant les deux tables sur la clé magasin",
+    "Un broadcast hash join, en diffusant le référentiel sur les executors",
+    "Un broadcast hash join, en diffusant la table de ventes sur les executors"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Le référentiel tient largement en mémoire : on le diffuse à chaque executor et la table de 2 To n'est pas shufflée. C'est toujours la petite table que l'on broadcaste."
+  },
+  {
+   "id": 6,
+   "theme": "Logique et mises en situation",
+   "notion": "Paramètres à vérifier avant un broadcast",
+   "level": "Confirmé",
+   "question": "Que vérifies-tu avant de forcer un broadcast ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Le nombre de partitions de la grande table, qui doit être un multiple de 200",
+    "La valeur de spark.sql.autoBroadcastJoinThreshold",
+    "La taille réelle de la petite table une fois décompressée en mémoire",
+    "La mémoire disponible sur le driver et sur les executors"
+   ],
+   "answer": [
+    "B",
+    "C",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "La table est collectée sur le driver puis envoyée à chaque executor : les deux doivent l'encaisser, et 100 Mo de Parquet peuvent peser bien plus en mémoire. Seuil Spark : 10 Mo par défaut ; sur Databricks, AQE a son propre seuil à l'exécution (30 Mo par défaut). Vérifier aussi le type de jointure. Le nombre de partitions de la grande table n'intervient pas."
+  },
+  {
+   "id": 7,
+   "theme": "Logique et mises en situation",
+   "notion": "Paramètres à vérifier avant un broadcast",
+   "level": "Expert",
+   "question": "Pour ventes LEFT JOIN magasins, quelle table Spark peut-il diffuser dans un broadcast hash join ?",
+   "code": null,
+   "options": [
+    "Aucune, un LEFT JOIN interdit le broadcast",
+    "Uniquement ventes, la table de gauche",
+    "N'importe laquelle, selon le hint fourni",
+    "Uniquement magasins, la table de droite"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Dans une jointure externe, le côté préservé ne peut pas être diffusé : chaque executor ne verrait que sa part de l'autre table et ne saurait pas si une ligne est réellement sans correspondance. LEFT JOIN → on diffuse la droite ; RIGHT JOIN → la gauche."
+  },
+  {
+   "id": 8,
+   "theme": "Logique et mises en situation",
+   "notion": "Data skew et spill : quand ?",
+   "level": "Essentiel",
+   "question": "Dans quelle situation risques-tu le plus d'avoir du data skew ?",
+   "code": null,
+   "options": [
+    "Un groupBy sur une clé où une valeur représente 60 % des lignes",
+    "Un groupBy sur un identifiant unique réparti de façon uniforme",
+    "Un select de quelques colonnes sur une très grande table",
+    "Un filtre sur une colonne de date dans une table non partitionnée"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Le skew apparaît quand un shuffle envoie toutes les lignes d'une même clé vers la même partition et que cette clé domine : client « inconnu », valeur NULL, magasin principal… Select et filtre sont des opérations narrow, sans redistribution."
+  },
+  {
+   "id": 9,
+   "theme": "Logique et mises en situation",
+   "notion": "Salting",
+   "level": "Essentiel",
+   "question": "En quoi consiste le salting ?",
+   "code": null,
+   "options": [
+    "Supprimer les lignes de la clé dominante, puis les réinsérer dans la table après la jointure",
+    "Ajouter un suffixe aléatoire à la clé pour répartir une valeur dominante sur plusieurs partitions",
+    "Chiffrer la clé de jointure avec un sel cryptographique pour protéger les données personnelles",
+    "Trier les données sur la clé avant l'écriture pour améliorer le data skipping à la lecture"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "On transforme une clé chaude « A » en « A_0 », « A_1 »… « A_n », qui partent dans des partitions différentes. Rien à voir avec le sel utilisé pour hacher des mots de passe."
+  },
+  {
+   "id": 10,
+   "theme": "Logique et mises en situation",
+   "notion": "Salting",
+   "level": "Expert",
+   "question": "Tu sales la clé d'une grande table avec un entier aléatoire de 0 à 9 avant une jointure. Que dois-tu faire de l'autre table ?",
+   "code": "grande = ventes.withColumn(\"sel\", (F.rand() * 10).cast(\"int\"))\npetite = ???\nres = grande.join(petite, [\"id_magasin\", \"sel\"])",
+   "options": [
+    "La laisser telle quelle et joindre sur la clé d'origine, le sel étant ignoré par Spark",
+    "Lui ajouter elle aussi un sel aléatoire de 0 à 9, et joindre sur la clé et le sel",
+    "Dupliquer ses lignes 10 fois, une par valeur de sel, et joindre sur la clé et le sel",
+    "La réduire à 10 partitions avec coalesce, et joindre sur la clé d'origine seulement"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Il faut que chaque ligne salée trouve sa correspondance : l'autre table est donc « explosée » avec toutes les valeurs de sel. Un sel aléatoire des deux côtés ferait perdre environ 90 % des correspondances. Coût : la petite table est multipliée par le nombre de sels ; on peut ne saler que les clés chaudes."
+  },
+  {
+   "id": 11,
+   "theme": "Modélisation",
+   "notion": "Schéma en étoile",
+   "level": "Essentiel",
+   "question": "Qu'est-ce qu'un schéma en étoile ?",
+   "code": null,
+   "options": [
+    "Une table de dimensions centrale reliée directement à plusieurs tables de faits",
+    "Un ensemble de tables en 3e forme normale, conçu pour les écritures transactionnelles",
+    "Une table de faits centrale reliée directement à des dimensions dénormalisées",
+    "Une table unique et très large, qui contient à la fois les mesures et les attributs"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Au centre, les faits (mesures et clés étrangères) ; autour, des dimensions à un seul niveau de jointure. La 3NF vise l'OLTP ; la table unique est l'approche « One Big Table »."
+  },
+  {
+   "id": 12,
+   "theme": "Modélisation",
+   "notion": "Schéma en étoile",
+   "level": "Confirmé",
+   "question": "Quel est le principal compromis d'un schéma en étoile ?",
+   "code": null,
+   "options": [
+    "Un historique conservé d'office, contre un volume de stockage plus élevé",
+    "Une redondance supprimée, contre des requêtes avec davantage de jointures",
+    "Des écritures unitaires très rapides, contre une lecture analytique lente",
+    "Des requêtes simples et rapides, contre une redondance dans les dimensions"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Peu de jointures, modèle lisible par le métier et idéal pour la BI ; en contrepartie, des attributs sont répétés et l'alimentation demande plus de travail. L'historique n'est pas automatique : il dépend du type de SCD choisi."
+  },
+  {
+   "id": 13,
+   "theme": "Modélisation",
+   "notion": "Autres schémas",
+   "level": "Confirmé",
+   "question": "Associe correctement les schémas à leur définition. Quelles affirmations sont vraies ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Flocon : la table de faits est supprimée au profit des dimensions",
+    "Flocon : les dimensions sont normalisées en sous-dimensions",
+    "Constellation : plusieurs tables de faits partagent des dimensions",
+    "Data Vault : la donnée est découpée en hubs, links et satellites"
+   ],
+   "answer": [
+    "B",
+    "C",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Le flocon (snowflake) économise de la redondance au prix de jointures supplémentaires. La constellation (galaxy) relie plusieurs faits par des dimensions conformes. Data Vault privilégie l'historisation et l'auditabilité, en amont des datamarts."
+  },
+  {
+   "id": 14,
+   "theme": "Modélisation",
+   "notion": "Faits vs dimensions",
+   "level": "Essentiel",
+   "question": "Dans un modèle de ventes, quelle répartition est correcte ?",
+   "code": null,
+   "options": [
+    "Faits : libellé produit et ville. Dimensions : montant et date",
+    "Faits : produit, magasin, date. Dimensions : quantité et montant",
+    "Faits : quantité et montant. Dimensions : produit, magasin, date",
+    "Faits : clients et magasins. Dimensions : lignes de ticket"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Les faits contiennent des événements mesurables, à un grain défini, avec des clés étrangères : table étroite et très volumineuse. Les dimensions portent le contexte (qui, quoi, où, quand) qui sert à filtrer et regrouper."
+  },
+  {
+   "id": 15,
+   "theme": "Modélisation",
+   "notion": "Faits vs dimensions",
+   "level": "Confirmé",
+   "question": "Quelle est la première décision à prendre quand on conçoit une table de faits ?",
+   "code": null,
+   "options": [
+    "Le nommage : le préfixe des colonnes de mesure",
+    "Le grain : ce que représente exactement une ligne",
+    "Le partitionnement : la colonne de découpage",
+    "Le format : le type de compression des fichiers"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Le grain (une ligne par ticket ? par article de ticket ? par jour et magasin ?) détermine les dimensions possibles et les mesures additives. Mélanger deux grains dans une même table provoque des doubles comptages."
+  },
+  {
+   "id": 16,
+   "theme": "Modélisation",
+   "notion": "SCD type 1 vs type 2",
+   "level": "Essentiel",
+   "question": "Un client déménage de Lille à Lyon. Que se passe-t-il en SCD type 1 et en SCD type 2 ?",
+   "code": null,
+   "options": [
+    "Type 1 : la modification est ignorée. Type 2 : l'ancienne ville passe dans une colonne",
+    "Type 1 : la ville est écrasée. Type 2 : une nouvelle version de la ligne est créée",
+    "Type 1 : une nouvelle version de la ligne est créée. Type 2 : la ville est écrasée",
+    "Type 1 : la ligne est supprimée. Type 2 : la ville est écrasée avec une date de mise à jour"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Type 1 = pas d'historique. Type 2 = historique complet, une ligne par version. L'ancienne valeur dans une colonne dédiée correspond au type 3 ; la modification ignorée, au type 0."
+  },
+  {
+   "id": 17,
+   "theme": "Modélisation",
+   "notion": "SCD type 1 vs type 2",
+   "level": "Confirmé",
+   "question": "Quels éléments trouve-t-on classiquement dans une dimension SCD type 2 ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Un indicateur de ligne courante",
+    "Une contrainte d'unicité sur la clé métier seule",
+    "Des dates de début et de fin de validité",
+    "Une clé de substitution (surrogate key) propre à chaque version"
+   ],
+   "answer": [
+    "A",
+    "C",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "La clé métier est justement répétée, une fois par version : elle ne peut pas être unique seule. Avec Delta, l'alimentation se fait par MERGE (fermer l'ancienne version, insérer la nouvelle) ou par AUTO CDC dans les pipelines déclaratifs."
+  },
+  {
+   "id": 18,
+   "theme": "Modélisation",
+   "notion": "CDC",
+   "level": "Essentiel",
+   "question": "Qu'est-ce que le CDC (Change Data Capture) ?",
+   "code": null,
+   "options": [
+    "La copie complète d'une source à intervalle régulier, pour écraser la table cible",
+    "Le contrôle de la conformité des données d'une source, pour rejeter les anomalies",
+    "La capture des insertions, mises à jour et suppressions d'une source, pour les propager",
+    "La compression des données d'une source, pour réduire le coût de leur transfert"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "On ne traite que ce qui a changé, suppressions comprises. Souvent basé sur le journal de transactions de la base (Debezium, par exemple). Côté Delta, le Change Data Feed expose les changements d'une table au niveau ligne."
+  },
+  {
+   "id": 19,
+   "theme": "Modélisation",
+   "notion": "CDC",
+   "level": "Confirmé",
+   "question": "Pourquoi une extraction incrémentale fondée sur date_modification > dernier_passage ne remplace-t-elle pas un vrai CDC ?",
+   "code": null,
+   "options": [
+    "Elle relit la totalité de la table cible à chaque exécution du job",
+    "Elle impose de désactiver les transactions sur la base source",
+    "Elle ne voit pas les lignes supprimées physiquement dans la source",
+    "Elle ne peut pas détecter les lignes nouvellement insérées"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Une ligne supprimée n'existe plus : aucun filtre sur la date ne la remontera. On perd aussi les états intermédiaires entre deux passages, et on dépend de la bonne tenue de la colonne de date. Un CDC fondé sur le journal couvre ces cas."
+  },
+  {
+   "id": 20,
+   "theme": "Modélisation",
+   "notion": "Architecture médaillon",
+   "level": "Essentiel",
+   "question": "Dans une architecture médaillon, quel est le rôle de chaque couche ?",
+   "code": null,
+   "options": [
+    "Bronze : brut. Silver : nettoyé et conformé. Gold : agrégé pour le métier",
+    "Bronze : développement. Silver : recette. Gold : production",
+    "Bronze : nettoyé et conformé. Silver : brut. Gold : archivé à froid",
+    "Bronze : agrégé pour le métier. Silver : nettoyé et conformé. Gold : brut"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "La qualité augmente à chaque étape. Ce ne sont pas des environnements : dev, recette et prod ont chacun leurs trois couches. Garder le brut en Bronze permet de tout rejouer sans solliciter la source."
+  },
+  {
+   "id": 21,
+   "theme": "Modélisation",
+   "notion": "Architecture médaillon",
+   "level": "Confirmé",
+   "question": "Des tickets de caisse arrivent en JSON chaque heure. Où places-tu la déduplication et le typage des colonnes ?",
+   "code": null,
+   "options": [
+    "En Bronze, avant toute écriture, pour ne stocker que du propre",
+    "En Silver, à partir des tickets bruts conservés en Bronze",
+    "En Gold, dans chacune des tables d'agrégats utilisées par le métier",
+    "Dans le rapport Power BI, au moment du chargement du modèle"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Exemple complet : Bronze = JSON brut avec date d'ingestion ; Silver = tickets typés, dédupliqués, enrichis des référentiels ; Gold = chiffre d'affaires par magasin et par jour. Nettoyer avant Bronze empêche de rejouer ; nettoyer en Gold duplique la règle partout."
+  },
+  {
+   "id": 22,
+   "theme": "Databricks et Delta",
+   "notion": "OPTIMIZE",
+   "level": "Essentiel",
+   "question": "À quoi sert la commande OPTIMIZE ?",
+   "code": null,
+   "options": [
+    "À recalculer le plan d'exécution des requêtes les plus lentes",
+    "À convertir une table Parquet existante en table Delta",
+    "À supprimer du stockage les fichiers qui ne sont plus référencés",
+    "À compacter les petits fichiers d'une table Delta en fichiers plus gros"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Moins de fichiers à ouvrir = lectures plus rapides. OPTIMIZE ne change pas les données et ne supprime pas les anciens fichiers : c'est VACUUM qui le fait. La conversion depuis Parquet se fait avec CONVERT TO DELTA."
+  },
+  {
+   "id": 23,
+   "theme": "Databricks et Delta",
+   "notion": "ZORDER",
+   "level": "Essentiel",
+   "question": "Que fait OPTIMIZE ventes ZORDER BY (id_client) ?",
+   "code": null,
+   "options": [
+    "Il regroupe dans les mêmes fichiers les valeurs proches d'id_client",
+    "Il garantit un tri global de la table sur id_client à la lecture",
+    "Il crée un index B-tree sur id_client, mis à jour à chaque écriture",
+    "Il crée un répertoire physique distinct par valeur d'id_client"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "En colocalisant les valeurs proches, on resserre les min/max de chaque fichier et le data skipping en écarte davantage. À utiliser sur des colonnes à forte cardinalité, souvent filtrées. Un répertoire par valeur correspond au partitionnement."
+  },
+  {
+   "id": 24,
+   "theme": "Databricks et Delta",
+   "notion": "ZORDER",
+   "level": "Expert",
+   "question": "Un ZORDER sur une colonne n'apporte aucun gain. Quelle est l'explication la plus plausible ?",
+   "code": null,
+   "options": [
+    "La table a été optimisée après l'écriture des données",
+    "La table est stockée en Delta au lieu d'être en Parquet",
+    "Aucune statistique min/max n'est collectée sur cette colonne",
+    "La colonne a une cardinalité trop élevée pour le ZORDER"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Le ZORDER n'agit qu'à travers le data skipping, donc les statistiques min/max. Par défaut Delta les collecte sur les 32 premières colonnes. Autre cause fréquente : les requêtes ne filtrent pas sur cette colonne. Une forte cardinalité est au contraire un bon cas d'usage."
+  },
+  {
+   "id": 25,
+   "theme": "Databricks et Delta",
+   "notion": "Liquid clustering",
+   "level": "Essentiel",
+   "question": "Quel est l'intérêt principal du liquid clustering ?",
+   "code": null,
+   "options": [
+    "Remplacer partitionnement et ZORDER par des clés que l'on peut modifier sans tout réécrire",
+    "Répliquer la table sur plusieurs régions cloud pour rapprocher la donnée des lecteurs",
+    "Répartir dynamiquement les tâches Spark entre les workers disponibles du cluster",
+    "Compléter le partitionnement par un ZORDER automatique dans chacune des partitions"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "On déclare CLUSTER BY (colonnes) et OPTIMIZE regroupe les données de façon incrémentale. Pratique pour les fortes cardinalités, le skew et les besoins qui évoluent. Malgré son nom, il ne concerne pas le cluster de calcul."
+  },
+  {
+   "id": 26,
+   "theme": "Databricks et Delta",
+   "notion": "Liquid clustering",
+   "level": "Confirmé",
+   "question": "Quelle affirmation sur le liquid clustering est exacte ?",
+   "code": null,
+   "options": [
+    "Il impose de partitionner la table sur la première des clés",
+    "Il ne se combine ni avec le partitionnement ni avec le ZORDER",
+    "Il se combine avec le ZORDER, à lancer après chaque écriture",
+    "Il impose de réécrire la table entière si une clé change"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "C'est un remplaçant, pas un complément. Changer les clés (ALTER TABLE … CLUSTER BY) s'applique aux nouvelles écritures et aux prochains OPTIMIZE ; OPTIMIZE … FULL permet de forcer le reclustering de l'existant."
+  },
+  {
+   "id": 27,
+   "theme": "Databricks et Delta",
+   "notion": "Data skipping vs partition pruning",
+   "level": "Confirmé",
+   "question": "Quelle est la différence entre partition pruning et data skipping ?",
+   "code": null,
+   "options": [
+    "Le pruning écarte des colonnes inutiles, le skipping écarte des lignes une fois chargées",
+    "Le pruning s'applique à l'écriture des données, le skipping s'applique à leur suppression",
+    "Le pruning écarte des fichiers via leurs min/max, le skipping écarte des partitions entières",
+    "Le pruning écarte des partitions entières, le skipping écarte des fichiers via leurs min/max"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Les deux évitent de lire, à des niveaux différents, et se cumulent sur une table partitionnée. Écarter des colonnes s'appelle le column pruning (ou projection pushdown)."
+  },
+  {
+   "id": 28,
+   "theme": "Databricks et Delta",
+   "notion": "Time travel",
+   "level": "Essentiel",
+   "question": "Quelle requête lit la version 12 d'une table Delta ?",
+   "code": null,
+   "options": [
+    "SELECT * FROM ventes WHERE version = 12",
+    "SELECT * FROM ventes HISTORY 12",
+    "SELECT * FROM ventes ROLLBACK TO 12",
+    "SELECT * FROM ventes VERSION AS OF 12"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Existe aussi avec une date : TIMESTAMP AS OF. DESCRIBE HISTORY ventes liste les versions et RESTORE TABLE ventes TO VERSION AS OF 12 remet la table dans cet état."
+  },
+  {
+   "id": 29,
+   "theme": "Databricks et Delta",
+   "notion": "Time travel",
+   "level": "Confirmé",
+   "question": "Comment Delta peut-il relire une ancienne version d'une table ?",
+   "code": null,
+   "options": [
+    "Les anciennes lignes sont conservées dans une colonne masquée des fichiers Parquet courants",
+    "Le journal indique quels fichiers composaient cette version, et ils sont encore sur le stockage",
+    "Chaque écriture crée une copie complète de la table, rangée dans un répertoire par version",
+    "Les requêtes inverses de chaque modification sont rejouées à partir de la version courante"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Les fichiers Parquet sont immuables : une modification écrit de nouveaux fichiers et marque les anciens comme retirés dans le journal. Tant qu'ils existent physiquement, l'ancienne version se reconstruit, sans copie complète."
+  },
+  {
+   "id": 30,
+   "theme": "Databricks et Delta",
+   "notion": "VACUUM",
+   "level": "Essentiel",
+   "question": "Que fait VACUUM sur une table Delta ?",
+   "code": null,
+   "options": [
+    "Il supprime les fichiers non référencés plus anciens que la durée de rétention",
+    "Il compacte les petits fichiers plus récents que la durée de rétention",
+    "Il supprime les lignes en doublon présentes dans la version courante",
+    "Il vide la table de ses lignes tout en conservant son schéma"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Objectif : réduire le stockage et purger physiquement les données supprimées. Rétention par défaut : 7 jours. La version courante n'est jamais affectée."
+  },
+  {
+   "id": 31,
+   "theme": "Databricks et Delta",
+   "notion": "VACUUM et time travel",
+   "level": "Confirmé",
+   "question": "Tu lances VACUUM avec la rétention par défaut. Quel est l'effet sur le time travel ?",
+   "code": null,
+   "options": [
+    "Toutes les versions antérieures à la version courante sont perdues",
+    "Toutes les versions restent lisibles, car le journal est conservé",
+    "Les versions de plus de 7 jours ne sont plus garanties lisibles",
+    "Les versions de moins de 7 jours sont supprimées, les autres restent"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Le journal garde 30 jours d'historique par défaut, mais sans les fichiers de données l'ancienne version est illisible. Pour remonter plus loin : augmenter delta.deletedFileRetentionDuration. Depuis Databricks Runtime 18.0, un time travel au-delà de cette durée est d'ailleurs bloqué, même sans VACUUM."
+  },
+  {
+   "id": 32,
+   "theme": "Databricks et Delta",
+   "notion": "Delta transaction log",
+   "level": "Essentiel",
+   "question": "Quel est le rôle du transaction log (_delta_log) ?",
+   "code": null,
+   "options": [
+    "Enregistrer les requêtes SELECT exécutées à des fins d'audit de sécurité",
+    "Stocker une copie de secours des données en cas de perte d'un fichier",
+    "Stocker les logs applicatifs des jobs qui écrivent dans la table",
+    "Enregistrer chaque commit et définir quels fichiers composent la table"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "C'est la source de vérité : une suite ordonnée de fichiers JSON (actions add, remove, metadata…) régulièrement résumée par des checkpoints Parquet. Il rend possibles l'ACID, le time travel et le data skipping."
+  },
+  {
+   "id": 33,
+   "theme": "Databricks et Delta",
+   "notion": "Delta vs Parquet",
+   "level": "Essentiel",
+   "question": "Qu'apporte Delta par rapport à un simple répertoire Parquet ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Des transactions ACID et un historique de versions",
+    "Le contrôle et l'évolution du schéma",
+    "Les opérations MERGE, UPDATE et DELETE",
+    "Un stockage orienté ligne, plus rapide en écriture"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "C"
+   ],
+   "multiple": true,
+   "explanation": "Delta = fichiers Parquet + journal de transactions. Le stockage reste donc en colonnes. Un répertoire Parquet n'offre ni atomicité entre fichiers ni mise à jour ligne à ligne."
+  },
+  {
+   "id": 34,
+   "theme": "Databricks et Delta",
+   "notion": "Unity Catalog",
+   "level": "Essentiel",
+   "question": "Qu'est-ce qu'Unity Catalog ?",
+   "code": null,
+   "options": [
+    "La couche de gouvernance centralisée des données et de l'IA sur Databricks",
+    "Le moteur d'exécution vectorisé des requêtes SQL sur Databricks",
+    "La place de marché des jeux de données publics sur Databricks",
+    "Le service de planification et de supervision des jobs sur Databricks"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Il centralise droits d'accès, lineage, audit et découverte pour les tables, vues, volumes, fonctions et modèles, à travers plusieurs workspaces. Le moteur vectorisé, c'est Photon ; l'orchestration, Lakeflow Jobs."
+  },
+  {
+   "id": 35,
+   "theme": "Databricks et Delta",
+   "notion": "Unity Catalog",
+   "level": "Confirmé",
+   "question": "Un utilisateur a le droit SELECT sur prod.ventes.tickets, mais sa requête est refusée. Que lui manque-t-il probablement ?",
+   "code": null,
+   "options": [
+    "Le rôle d'administrateur du workspace où il travaille",
+    "USE CATALOG sur prod et USE SCHEMA sur prod.ventes",
+    "MODIFY sur la table et CREATE TABLE sur prod.ventes",
+    "Un accès direct au bucket cloud qui contient les fichiers"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Le nommage est à trois niveaux : catalogue.schéma.table. Pour lire une table, il faut SELECT et le droit de traverser les niveaux parents. Unity Catalog évite précisément de donner un accès direct au stockage."
+  },
+  {
+   "id": 36,
+   "theme": "Databricks et Delta",
+   "notion": "Asset Bundles",
+   "level": "Essentiel",
+   "question": "À quoi servent les Databricks Asset Bundles (DAB) ?",
+   "code": null,
+   "options": [
+    "Acheter des modèles de tableaux de bord prêts à l'emploi, depuis la place de marché",
+    "Installer un ensemble de bibliothèques Python sur les clusters, à chaque redémarrage",
+    "Regrouper plusieurs tables Delta en un seul fichier, pour les partager avec un autre compte",
+    "Décrire jobs, pipelines et code en fichiers versionnés, puis les déployer par environnement"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "C'est l'infrastructure as code du projet : un databricks.yml, des cibles (dev, prod) et un déploiement par CLI, intégrable en CI/CD. À savoir : depuis mars 2026, le nom officiel est « Declarative Automation Bundles » ; les commandes et les configurations n'ont pas changé."
+  },
+  {
+   "id": 37,
+   "theme": "Databricks et Delta",
+   "notion": "Asset Bundles",
+   "level": "Confirmé",
+   "question": "Quel enchaînement correspond à un déploiement par bundle dans une CI/CD ?",
+   "code": null,
+   "options": [
+    "databricks bundle init, puis databricks bundle destroy -t prod",
+    "databricks bundle validate, puis databricks bundle deploy -t prod",
+    "databricks bundle run -t prod, puis databricks bundle validate",
+    "databricks bundle deploy -t prod, puis databricks bundle init"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "validate contrôle la configuration, deploy crée ou met à jour les ressources sur la cible, run lance ensuite un job ou un pipeline. init crée un projet depuis un modèle et destroy supprime les ressources déployées."
+  },
+  {
+   "id": 38,
+   "theme": "Databricks et Delta",
+   "notion": "Job cluster vs all-purpose",
+   "level": "Essentiel",
+   "question": "Quel type de compute choisis-tu pour un traitement planifié chaque nuit en production ?",
+   "code": null,
+   "options": [
+    "Un job cluster, créé pour l'exécution puis arrêté à la fin",
+    "Un all-purpose cluster, laissé allumé pour éviter le démarrage",
+    "Un all-purpose cluster, partagé avec les notebooks de l'équipe",
+    "Un cluster single node, partagé entre tous les jobs de la nuit"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Le job cluster est isolé, reproductible et facturé à un tarif DBU inférieur. L'all-purpose est fait pour l'exploration interactive. Le serverless est une autre option valable quand il est disponible."
+  },
+  {
+   "id": 39,
+   "theme": "Spark",
+   "notion": "RDD vs DataFrame vs Dataset",
+   "level": "Essentiel",
+   "question": "Quelle affirmation décrit correctement ces trois API ?",
+   "code": null,
+   "options": [
+    "Le DataFrame a un schéma et profite de Catalyst, le RDD est une collection d'objets opaque pour Spark",
+    "Le Dataset est un RDD mis en cache, le DataFrame est un RDD écrit sur disque au format Parquet",
+    "Le RDD a un schéma et profite de Catalyst, le DataFrame est une collection d'objets opaque pour Spark",
+    "Le DataFrame s'exécute sur le driver seul, le RDD et le Dataset s'exécutent sur les executors"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Spark connaît les colonnes et les expressions d'un DataFrame et peut donc optimiser. Avec un RDD, il ne voit que des fonctions. Le Dataset ajoute un typage vérifié à la compilation. En pratique : DataFrame ou SQL par défaut."
+  },
+  {
+   "id": 40,
+   "theme": "Spark",
+   "notion": "RDD vs DataFrame vs Dataset",
+   "level": "Confirmé",
+   "question": "Tu développes en PySpark. Quelles API as-tu à disposition ?",
+   "code": null,
+   "options": [
+    "RDD, DataFrame et Dataset, comme en Scala",
+    "Dataset et DataFrame, mais pas l'API RDD",
+    "DataFrame seulement, comme en Spark SQL",
+    "RDD et DataFrame, mais pas l'API Dataset typée"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Le Dataset typé n'existe qu'en Scala et Java, car il repose sur le typage statique. En Scala, DataFrame est un alias de Dataset[Row]. Attention : l'API RDD n'est pas disponible sur certains modes de compute Databricks, comme le mode standard ou le serverless."
+  },
+  {
+   "id": 41,
+   "theme": "Spark",
+   "notion": "Shuffle",
+   "level": "Essentiel",
+   "question": "Qu'est-ce qu'un shuffle ?",
+   "code": null,
+   "options": [
+    "Une redistribution des données entre partitions, via le disque et le réseau",
+    "Un mélange aléatoire des lignes, pour rendre un échantillon représentatif",
+    "Une relecture des fichiers sources, après la perte d'un executor",
+    "Une copie d'une petite table sur chaque executor, avant une jointure"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Chaque tâche écrit ses données découpées par partition cible (shuffle write), puis les tâches du stage suivant vont chercher leur part (shuffle read). Sérialisation, disque et réseau en font souvent l'étape la plus coûteuse d'un job."
+  },
+  {
+   "id": 42,
+   "theme": "Spark",
+   "notion": "Shuffle",
+   "level": "Confirmé",
+   "question": "Quelles opérations provoquent normalement un shuffle ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "groupBy().agg()",
+    "withColumn()",
+    "distinct()",
+    "orderBy()"
+   ],
+   "answer": [
+    "A",
+    "C",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Regrouper, dédupliquer et trier globalement imposent de rapprocher des lignes situées dans des partitions différentes. withColumn calcule ligne par ligne (sauf s'il contient une fonction de fenêtrage)."
+  },
+  {
+   "id": 43,
+   "theme": "Spark",
+   "notion": "Transformations narrow vs wide",
+   "level": "Essentiel",
+   "question": "Qu'est-ce qui distingue une transformation wide d'une transformation narrow ?",
+   "code": null,
+   "options": [
+    "Une partition de sortie contient davantage de colonnes qu'en entrée",
+    "Le calcul se déclenche tout de suite, sans attendre une action",
+    "Le calcul s'effectue sur le driver, sans solliciter les executors",
+    "Une partition de sortie dépend de plusieurs partitions d'entrée"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Narrow : filter, select, map, chaque partition est traitée seule et les opérations s'enchaînent dans un même stage. Wide : groupBy, join avec shuffle, distinct ; une frontière de stage apparaît. « Wide » ne parle pas du nombre de colonnes."
+  },
+  {
+   "id": 44,
+   "theme": "Spark",
+   "notion": "Action vs transformation",
+   "level": "Essentiel",
+   "question": "Laquelle de ces opérations est une action ?",
+   "code": null,
+   "options": [
+    "count()",
+    "filter()",
+    "select()",
+    "groupBy()"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Une action (count, collect, show, write…) déclenche un job et produit un résultat. Une transformation décrit un nouveau DataFrame. Piège : df.count() est une action, mais df.groupBy().count() est une transformation."
+  },
+  {
+   "id": 45,
+   "theme": "Spark",
+   "notion": "Lazy evaluation",
+   "level": "Essentiel",
+   "question": "Combien de jobs Spark ce code déclenche-t-il avant l'écriture ?",
+   "code": "df  = spark.table(\"ventes\")\ndf2 = df.filter(\"montant > 0\")\ndf3 = df2.groupBy(\"id_magasin\").sum(\"montant\")",
+   "options": [
+    "Un seul : le filtre et l'agrégation sont regroupés",
+    "Trois : un par ligne de transformation du code",
+    "Aucun : Spark ne fait que construire le plan",
+    "Deux : un pour le filtre et un pour l'agrégation"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Les transformations sont paresseuses : Spark accumule un plan logique et n'exécute qu'à l'action. Cela lui permet d'optimiser l'ensemble (pousser le filtre à la source, ne lire que les colonnes utiles). Le schéma étant déjà connu pour une table, sa lecture ne lance pas de job."
+  },
+  {
+   "id": 46,
+   "theme": "Spark",
+   "notion": "Lazy evaluation",
+   "level": "Confirmé",
+   "question": "Tu appelles df.count() puis df.write… sur le même DataFrame non mis en cache. Que se passe-t-il ?",
+   "code": null,
+   "options": [
+    "Le résultat du count est réutilisé pour l'écriture",
+    "La deuxième action échoue, car le DataFrame est consommé",
+    "Tout le lignage est recalculé à chacune des deux actions",
+    "Le DataFrame est mis en cache d'office par la première action"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Chaque action rejoue le plan depuis la source. D'où l'intérêt d'éviter les count() de contrôle inutiles, ou de mettre en cache quand un calcul coûteux est réutilisé."
+  },
+  {
+   "id": 47,
+   "theme": "Spark",
+   "notion": "Data skew : le gérer",
+   "level": "Confirmé",
+   "question": "Quelles approches permettent de traiter un data skew ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Laisser AQE découper les partitions déséquilibrées",
+    "Saler les clés dominantes ou les traiter à part",
+    "Diffuser la petite table pour éviter le shuffle",
+    "Réduire le nombre de partitions avec coalesce"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "C"
+   ],
+   "multiple": true,
+   "explanation": "Dans l'ordre : AQE, broadcast si possible, isoler ou filtrer les valeurs NULL et par défaut, puis salting en dernier recours. Réduire les partitions concentre encore plus les données ; en augmenter le nombre ne suffit pas non plus, car une même clé reste dans une seule partition."
+  },
+  {
+   "id": 48,
+   "theme": "Spark",
+   "notion": "Data skew : le détecter",
+   "level": "Confirmé",
+   "question": "Dans la Spark UI, quel signe trahit un data skew ?",
+   "code": null,
+   "options": [
+    "La durée maximale des tâches d'un stage est très supérieure à la médiane",
+    "Le stage de lecture est ignoré (skipped) lors de la deuxième exécution",
+    "Le nombre de stages du job est supérieur au nombre d'executors",
+    "Toutes les tâches d'un stage ont une durée longue mais équivalente"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Dans les Summary Metrics du stage, compare médiane, 75e centile et maximum, en durée et en shuffle read. 199 tâches finies en 5 s et une qui tourne 40 min : c'est du skew. Des tâches toutes longues indiquent plutôt un manque de parallélisme ou un volume trop élevé."
+  },
+  {
+   "id": 49,
+   "theme": "Spark",
+   "notion": "AQE et skew",
+   "level": "Confirmé",
+   "question": "Comment AQE traite-t-il le skew lors d'un sort-merge join ?",
+   "code": null,
+   "options": [
+    "Il supprime les clés les plus fréquentes et les ajoute au résultat une fois le job fini",
+    "Il ajoute un sel aléatoire aux clés des deux tables et relance le job depuis le début",
+    "Il envoie la partition trop grosse sur le driver et traite les autres sur les executors",
+    "Il découpe la partition trop grosse et duplique la partition correspondante en face"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Après le shuffle, AQE connaît les tailles réelles. Par défaut, une partition est jugée « skewed » si elle dépasse 5 fois la médiane ET 256 Mo. Le plan affiche alors isSkew=true."
+  },
+  {
+   "id": 50,
+   "theme": "Spark",
+   "notion": "Catalyst et AQE",
+   "level": "Essentiel",
+   "question": "Quelle est la différence entre Catalyst et AQE ?",
+   "code": null,
+   "options": [
+    "Catalyst optimise les requêtes SQL, AQE optimise uniquement les DataFrames",
+    "Catalyst réajuste le plan pendant l'exécution, AQE l'optimise avant l'exécution",
+    "Catalyst optimise la mémoire des executors, AQE optimise celle du driver",
+    "Catalyst optimise le plan avant l'exécution, AQE le réajuste pendant l'exécution"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Catalyst : plan logique → plan optimisé (règles) → plan physique (coûts), à partir d'estimations. AQE exploite les statistiques réelles issues des shuffles. SQL et DataFrame passent par le même optimiseur."
+  },
+  {
+   "id": 51,
+   "theme": "Spark",
+   "notion": "Catalyst et AQE",
+   "level": "Confirmé",
+   "question": "Que peut faire AQE en cours d'exécution ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Découper les partitions déséquilibrées d'une jointure",
+    "Transformer un sort-merge join en broadcast join",
+    "Ajouter des index sur les colonnes les plus filtrées",
+    "Fusionner les petites partitions après un shuffle"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Ce sont ses trois fonctions majeures ; il sait aussi propager les relations vides. Il s'appuie sur les frontières de shuffle : une requête sans shuffle n'en profite pas. Spark ne crée pas d'index."
+  },
+  {
+   "id": 52,
+   "theme": "Spark",
+   "notion": "repartition vs coalesce",
+   "level": "Essentiel",
+   "question": "Quelle est la différence entre repartition(n) et coalesce(n) ?",
+   "code": null,
+   "options": [
+    "repartition fusionne des partitions sans shuffle, coalesce fait un shuffle complet",
+    "repartition ne peut que réduire le nombre de partitions, coalesce peut l'augmenter",
+    "repartition fait un shuffle complet, coalesce fusionne des partitions sans shuffle",
+    "repartition agit sur les fichiers de la table, coalesce agit sur les colonnes nulles"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "repartition peut augmenter ou réduire et donne des partitions équilibrées. coalesce ne peut que réduire : moins cher, mais tailles potentiellement inégales. À ne pas confondre avec la fonction SQL COALESCE, qui renvoie la première valeur non nulle."
+  },
+  {
+   "id": 53,
+   "theme": "Spark",
+   "notion": "repartition vs coalesce",
+   "level": "Expert",
+   "question": "Un traitement lourd se termine par df.coalesce(1).write… et devient très lent. Pourquoi ?",
+   "code": null,
+   "options": [
+    "coalesce(1) trie toutes les lignes avant de les écrire sur disque",
+    "Sans shuffle, tout le stage en amont s'exécute dans une seule tâche",
+    "Le fichier unique est d'abord collecté en entier dans le driver",
+    "coalesce(1) relance le calcul une fois pour chaque partition d'origine"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "coalesce ne crée pas de frontière de stage : le parallélisme de 1 remonte aux transformations qui précèdent. repartition(1) ajoute un shuffle, mais garde le calcul amont parallèle. Souvent, le mieux est de ne pas forcer un seul fichier et de laisser OPTIMIZE compacter."
+  },
+  {
+   "id": 54,
+   "theme": "Spark",
+   "notion": "Broadcast join vs sort-merge join",
+   "level": "Essentiel",
+   "question": "Quand Spark utilise-t-il plutôt un sort-merge join qu'un broadcast join ?",
+   "code": null,
+   "options": [
+    "Quand l'une des deux tables tient en mémoire sur chaque executor",
+    "Quand la condition de jointure ne contient aucune égalité",
+    "Quand les deux tables ont déjà été mises en cache par l'utilisateur",
+    "Quand les deux tables sont trop volumineuses pour être diffusées"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Sort-merge join : shuffle des deux côtés sur la clé, tri, puis fusion ; robuste sur de gros volumes, mais coûteux. Broadcast hash join : pas de shuffle de la grande table. Sans égalité, Spark passe par un nested loop join ou un produit cartésien. Databricks avec Photon privilégie souvent un shuffled hash join."
+  },
+  {
+   "id": 55,
+   "theme": "Spark",
+   "notion": "Broadcast join",
+   "level": "Confirmé",
+   "question": "Comment demander explicitement un broadcast de magasins en PySpark ?",
+   "code": null,
+   "options": [
+    "ventes.join(magasins.cache(), \"id_magasin\")",
+    "ventes.join(magasins.coalesce(1), \"id_magasin\")",
+    "ventes.join(F.broadcast(magasins), \"id_magasin\")",
+    "ventes.broadcast().join(magasins, \"id_magasin\")"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "En SQL : SELECT /*+ BROADCAST(m) */ …. Le hint passe outre le seuil automatique : à réserver aux tables dont on maîtrise la taille, sous peine de saturer la mémoire. Un cache ne force pas la diffusion."
+  },
+  {
+   "id": 56,
+   "theme": "Spark",
+   "notion": "Spill to disk",
+   "level": "Essentiel",
+   "question": "Que signifie un spill dans la Spark UI ?",
+   "code": null,
+   "options": [
+    "Une tâche a perdu son executor et a relu ses données depuis le stockage d'origine",
+    "Une tâche a rejeté des lignes mal formées et les a isolées dans un fichier d'erreurs",
+    "Une tâche a terminé son calcul et a écrit son résultat final dans la table cible",
+    "Une tâche a manqué de mémoire d'exécution et a écrit des données temporaires sur disque"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Le spill évite l'erreur mémoire, mais coûte des lectures/écritures et de la sérialisation. « Spill (Memory) » est la taille des données en mémoire, « Spill (Disk) » la taille écrite, après sérialisation et compression."
+  },
+  {
+   "id": 57,
+   "theme": "Spark",
+   "notion": "Spill to disk",
+   "level": "Confirmé",
+   "question": "Comment réduire le spill lors d'une grosse agrégation ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Augmenter le nombre de partitions de shuffle",
+    "Donner plus de mémoire par cœur aux executors",
+    "Mettre en cache le DataFrame avant l'agrégation",
+    "Filtrer et sélectionner les colonnes plus tôt"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Principe : moins de données par tâche ou plus de mémoire par tâche. Le cache, lui, consomme une mémoire partagée avec l'exécution et peut aggraver le problème. Penser aussi à vérifier que le spill ne vient pas d'un skew."
+  },
+  {
+   "id": 58,
+   "theme": "Spark",
+   "notion": "Plan d'exécution (explain)",
+   "level": "Essentiel",
+   "question": "Comment obtenir le plan physique d'un DataFrame ?",
+   "code": null,
+   "options": [
+    "Avec df.describe(), ou dans l'onglet Environment de la Spark UI",
+    "Avec df.explain(), ou dans l'onglet SQL de la Spark UI",
+    "Avec df.summary(), ou dans l'onglet Executors de la Spark UI",
+    "Avec df.printSchema(), ou dans l'onglet Storage de la Spark UI"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "df.explain(\"formatted\") est la forme la plus lisible, EXPLAIN FORMATTED en SQL. Sur Databricks, le query profile donne les mêmes informations avec les mesures réelles. describe et summary calculent des statistiques sur les données."
+  },
+  {
+   "id": 59,
+   "theme": "Spark",
+   "notion": "Plan d'exécution (explain)",
+   "level": "Confirmé",
+   "question": "Que t'apprend ce plan ?",
+   "code": "SortMergeJoin [id_magasin], [id_magasin], Inner\n:- Sort [id_magasin ASC]\n:  +- Exchange hashpartitioning(id_magasin, 200)\n:     +- Scan parquet ventes\n+- Sort [id_magasin ASC]\n   +- Exchange hashpartitioning(id_magasin, 200)\n      +- Scan parquet magasins",
+   "options": [
+    "La jointure est faite sans égalité, par comparaison de chaque paire",
+    "Les deux tables sont shufflées sur la clé, puis triées et fusionnées",
+    "La petite table est diffusée, et la grande n'est pas déplacée",
+    "Les deux tables sont lues sans aucun filtre et jointes sur le driver"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Exchange = shuffle. Un Exchange de chaque côté, suivi d'un Sort puis de SortMergeJoin : c'est un sort-merge join. Si magasins est petite, un broadcast ferait disparaître ces shuffles. À lire de bas en haut ; vérifier aussi PushedFilters et PartitionFilters dans les scans."
+  },
+  {
+   "id": 60,
+   "theme": "Spark",
+   "notion": "DAG : jobs, stages, tâches",
+   "level": "Confirmé",
+   "question": "Dans le DAG de la Spark UI, qu'est-ce qui délimite deux stages ?",
+   "code": null,
+   "options": [
+    "Un shuffle",
+    "Un executor",
+    "Une action",
+    "Un filtre"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Une action déclenche un ou plusieurs jobs ; chaque job est découpé en stages aux frontières de shuffle ; chaque stage comporte une tâche par partition. Compter les stages donne donc une idée du nombre de shuffles."
+  },
+  {
+   "id": 61,
+   "theme": "Spark",
+   "notion": "cache() et persist()",
+   "level": "Essentiel",
+   "question": "Quelle est la différence entre cache() et persist() ?",
+   "code": null,
+   "options": [
+    "persist() écrit une table permanente, cache() crée une table temporaire de session",
+    "persist() s'applique aux RDD seulement, cache() s'applique aux DataFrames seulement",
+    "persist() permet de choisir le niveau de stockage, cache() utilise celui par défaut",
+    "persist() s'exécute tout de suite, cache() attend la première action pour s'exécuter"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "cache() équivaut à persist() avec le niveau par défaut : mémoire puis disque pour un DataFrame, mémoire seule pour un RDD. Les deux sont paresseux : rien n'est stocké avant une action."
+  },
+  {
+   "id": 62,
+   "theme": "Spark",
+   "notion": "cache() et persist()",
+   "level": "Confirmé",
+   "question": "Dans quel cas la mise en cache est-elle justifiée ?",
+   "code": null,
+   "options": [
+    "Un DataFrame coûteux à calculer est réutilisé par plusieurs actions",
+    "Un DataFrame est lu une seule fois, puis écrit dans une table Delta",
+    "Un DataFrame dépasse de loin la mémoire et le disque du cluster",
+    "Un DataFrame sert à une seule jointure, avec une table déjà diffusée"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Sans réutilisation, le cache ajoute un coût et occupe de la mémoire. Penser à unpersist(). À ne pas confondre avec le disk cache de Databricks, automatique, qui garde une copie locale des fichiers lus. cache() et persist() ne sont pas pris en charge sur le serverless."
+  },
+  {
+   "id": 63,
+   "theme": "Spark",
+   "notion": "Photon",
+   "level": "Essentiel",
+   "question": "Qu'est-ce que Photon ?",
+   "code": null,
+   "options": [
+    "Un optimiseur de plans logiques d'Apache Spark, écrit en Scala",
+    "Un service de streaming temps réel de Databricks, dérivé de Kafka",
+    "Un moteur d'exécution vectorisé de Databricks, écrit en C++",
+    "Un format de fichier en colonnes de Databricks, dérivé de Parquet"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Il traite les données par lots de colonnes et accélère scans, jointures, agrégations et écritures, sans changer le code. Il est propre à Databricks, avec un tarif DBU généralement plus élevé sur le compute classique : comparer coût et durée."
+  },
+  {
+   "id": 64,
+   "theme": "Spark",
+   "notion": "Photon",
+   "level": "Confirmé",
+   "question": "Dans quels cas Photon ne prend-il pas en charge le traitement ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Du code écrit avec l'API RDD",
+    "Du streaming avec état (stateful)",
+    "Une agrégation SQL sur une table Delta",
+    "Du code qui repose sur des UDF Python"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "La documentation Databricks cite les UDF, les API RDD et Dataset et le streaming avec état. Pas d'échec pour autant : ces opérations repassent sur le moteur Spark classique. Le gain est aussi négligeable sur les requêtes de moins de 2 secondes. L'agrégation SQL est au contraire son terrain idéal."
+  },
+  {
+   "id": 65,
+   "theme": "SQL",
+   "notion": "Jointure à partir d'un exemple",
+   "level": "Essentiel",
+   "question": "Tu veux tous les clients avec leur total de commandes, y compris 0 pour ceux qui n'ont rien commandé. Quelle requête écris-tu ?",
+   "code": "clients                 commandes\nid | nom                id | id_client | montant\n 1 | Alice              10 |     1     |   50\n 2 | Bob                11 |     1     |   30\n 3 | Chloé              12 |     2     |   20\n                        13 |     9     |   70",
+   "options": [
+    "SELECT c.nom, COALESCE(SUM(o.montant), 0) FROM clients c LEFT JOIN commandes o ON o.id = c.id GROUP BY c.id, c.nom",
+    "SELECT c.nom, COALESCE(SUM(o.montant), 0) FROM clients c LEFT JOIN commandes o ON o.id_client = c.id GROUP BY c.id, c.nom",
+    "SELECT c.nom, COALESCE(SUM(o.montant), 0) FROM clients c INNER JOIN commandes o ON o.id_client = c.id GROUP BY c.id, c.nom",
+    "SELECT c.nom, COALESCE(SUM(o.montant), 0) FROM clients c RIGHT JOIN commandes o ON o.id_client = c.id GROUP BY c.id, c.nom"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Résultat attendu : Alice 80, Bob 20, Chloé 0. L'INNER JOIN perd Chloé ; le RIGHT JOIN perd Chloé et ajoute une ligne sans nom pour le client 9 ; la dernière variante joint sur le numéro de commande au lieu de l'identifiant client."
+  },
+  {
+   "id": 66,
+   "theme": "SQL",
+   "notion": "Jointure à partir d'un exemple",
+   "level": "Confirmé",
+   "question": "Combien de lignes renvoient respectivement INNER, LEFT et FULL OUTER JOIN entre clients et commandes (clients à gauche) ?",
+   "code": "clients                 commandes\nid | nom                id | id_client | montant\n 1 | Alice              10 |     1     |   50\n 2 | Bob                11 |     1     |   30\n 3 | Chloé              12 |     2     |   20\n                        13 |     9     |   70",
+   "options": [
+    "3, 4 et 5",
+    "4, 4 et 5",
+    "2, 3 et 4",
+    "3, 3 et 4"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "INNER : Alice deux fois et Bob = 3. LEFT : plus Chloé sans commande = 4. FULL : plus la commande orpheline du client 9 = 5. Une jointure 1-N duplique les lignes du côté 1 : attention aux sommes."
+  },
+  {
+   "id": 67,
+   "theme": "SQL",
+   "notion": "Piège du LEFT JOIN",
+   "level": "Confirmé",
+   "question": "Quel est le problème de cette requête, censée garder tous les clients ?",
+   "code": "SELECT c.nom, o.montant\nFROM clients c\nLEFT JOIN commandes o ON o.id_client = c.id\nWHERE o.montant > 25",
+   "options": [
+    "Le WHERE est évalué avant la jointure et provoque une erreur sur la colonne o.montant",
+    "Le WHERE élimine les clients sans commande et la rend équivalente à un INNER JOIN",
+    "Le LEFT JOIN exige un GROUP BY dès qu'un filtre porte sur la table de droite",
+    "Le LEFT JOIN conserve toutes les commandes et fait perdre une partie des clients"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Pour un client sans commande, o.montant est NULL et NULL > 25 n'est pas vrai : la ligne disparaît. Il faut placer la condition dans le ON : ON o.id_client = c.id AND o.montant > 25."
+  },
+  {
+   "id": 68,
+   "theme": "SQL",
+   "notion": "ROW_NUMBER, RANK, DENSE_RANK",
+   "level": "Essentiel",
+   "question": "Pour les scores 100, 90, 90, 80 triés par ordre décroissant, que renvoient ROW_NUMBER, RANK et DENSE_RANK ?",
+   "code": null,
+   "options": [
+    "1-2-2-4, 1-2-3-4 et 1-2-2-3",
+    "1-2-2-3, 1-2-2-4 et 1-2-3-4",
+    "1-2-3-4, 1-2-2-4 et 1-2-2-3",
+    "1-2-3-4, 1-2-2-3 et 1-2-2-4"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "ROW_NUMBER numérote sans tenir compte des égalités. RANK donne le même rang aux ex æquo puis saute des rangs. DENSE_RANK donne le même rang sans trou."
+  },
+  {
+   "id": 69,
+   "theme": "SQL",
+   "notion": "Classement avec ex æquo",
+   "level": "Essentiel",
+   "question": "Tu veux les produits aux 3 meilleurs niveaux de vente, ex æquo inclus et sans trou dans le classement. Quelle fonction ?",
+   "code": null,
+   "options": [
+    "RANK()",
+    "NTILE(3)",
+    "ROW_NUMBER()",
+    "DENSE_RANK()"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Avec DENSE_RANK, filtrer <= 3 garde les trois meilleures valeurs distinctes. Avec RANK, deux premiers ex æquo font passer le suivant au rang 3. Pour un classement « sportif » (1er, 1er, 3e), RANK est le bon choix. NTILE découpe en groupes de taille égale."
+  },
+  {
+   "id": 70,
+   "theme": "SQL",
+   "notion": "Déduplication avec ROW_NUMBER",
+   "level": "Confirmé",
+   "question": "Tu veux garder la dernière version de chaque ticket. Que mets-tu à la place de ??? ?",
+   "code": "SELECT *\nFROM tickets\nQUALIFY ROW_NUMBER() OVER (???) = 1",
+   "options": [
+    "PARTITION BY id_ticket ORDER BY date_maj DESC",
+    "PARTITION BY date_maj ORDER BY id_ticket DESC",
+    "PARTITION BY id_ticket ORDER BY date_maj ASC",
+    "PARTITION BY id_ticket, date_maj ORDER BY date_maj DESC"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Une partition par ticket, triée du plus récent au plus ancien : la ligne n° 1 est la dernière version. ROW_NUMBER garantit une seule ligne, là où RANK en garderait plusieurs en cas d'égalité. QUALIFY, disponible sur Databricks, filtre une fonction de fenêtrage sans sous-requête."
+  },
+  {
+   "id": 71,
+   "theme": "Power BI et DAX",
+   "notion": "CALCULATE",
+   "level": "Essentiel",
+   "question": "À quoi sert la fonction CALCULATE ?",
+   "code": null,
+   "options": [
+    "À forcer l'actualisation des données avant un calcul",
+    "À évaluer une expression dans un contexte de filtre modifié",
+    "À créer une colonne calculée enregistrée dans le modèle",
+    "À parcourir une table ligne par ligne pour en faire la somme"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "C'est la fonction centrale de DAX : elle ajoute, remplace ou retire des filtres avant d'évaluer la mesure. Le parcours ligne par ligne est le rôle des itérateurs (SUMX, AVERAGEX…)."
+  },
+  {
+   "id": 72,
+   "theme": "Power BI et DAX",
+   "notion": "CALCULATE",
+   "level": "Confirmé",
+   "question": "Un visuel est filtré sur la couleur Bleu. Qu'affiche cette mesure ?",
+   "code": "Ventes Rouge =\nCALCULATE ( [Total Ventes], Produit[Couleur] = \"Rouge\" )",
+   "options": [
+    "Les ventes de la couleur Bleu, car le filtre du visuel l'emporte sur la mesure",
+    "Une valeur vide, car les filtres Rouge et Bleu se cumulent et s'excluent",
+    "Les ventes de toutes les couleurs, car les deux filtres s'annulent entre eux",
+    "Les ventes de la couleur Rouge, car le filtre de la mesure remplace celui du visuel"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Un filtre de CALCULATE écrase le filtre existant sur la même colonne. Pour croiser les deux (et obtenir ici une valeur vide), utiliser KEEPFILTERS. Pour retirer le filtre, par exemple dans un calcul de part du total : REMOVEFILTERS."
+  },
+  {
+   "id": 73,
+   "theme": "Power BI et DAX",
+   "notion": "Contexte de filtre vs contexte de ligne",
+   "level": "Essentiel",
+   "question": "Quelle est la différence entre contexte de filtre et contexte de ligne ?",
+   "code": null,
+   "options": [
+    "Le contexte de filtre vient des segments seuls, le contexte de ligne vient des relations",
+    "Le contexte de filtre définit les données visibles, le contexte de ligne la ligne en cours",
+    "Le contexte de filtre s'applique aux colonnes calculées, le contexte de ligne aux mesures",
+    "Le contexte de filtre définit la ligne en cours, le contexte de ligne les données visibles"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Filtre : segments, axes d'un visuel, CALCULATE. Ligne : colonnes calculées et itérateurs comme SUMX. Un contexte de ligne ne filtre pas le modèle à lui seul."
+  },
+  {
+   "id": 74,
+   "theme": "Power BI et DAX",
+   "notion": "Contexte de filtre vs contexte de ligne",
+   "level": "Expert",
+   "question": "Dans une colonne calculée de la table Produit, SUM(Ventes[Montant]) renvoie le même total sur chaque ligne. Comment obtenir le total par produit ?",
+   "code": null,
+   "options": [
+    "Entourer l'expression de CALCULATE, pour déclencher la transition de contexte",
+    "Remplacer la relation par une relation bidirectionnelle entre les tables",
+    "Entourer l'expression de FILTER, pour parcourir la table des ventes",
+    "Remplacer SUM par SUMX, pour créer un contexte de ligne sur les ventes"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "CALCULATE convertit le contexte de ligne en contexte de filtre : c'est la transition de contexte. Appeler une mesure existante a le même effet, car une mesure est enveloppée d'un CALCULATE implicite."
+  },
+  {
+   "id": 75,
+   "theme": "Power BI et DAX",
+   "notion": "Organiser un modèle Power BI",
+   "level": "Essentiel",
+   "question": "Quelles pratiques recommandes-tu pour un modèle Power BI ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Un schéma en étoile, avec des relations de un à plusieurs",
+    "Des relations bidirectionnelles entre toutes les tables",
+    "Des mesures explicites, rangées par dossiers",
+    "Une table de dates dédiée, marquée comme telle"
+   ],
+   "answer": [
+    "A",
+    "C",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Ajouter : masquer les clés techniques, supprimer les colonnes inutiles, faire les transformations lourdes en amont (Gold). Le bidirectionnel généralisé crée des ambiguïtés et des lenteurs : à réserver à des cas précis."
+  },
+  {
+   "id": 76,
+   "theme": "Power BI et DAX",
+   "notion": "Mesure vs colonne calculée",
+   "level": "Confirmé",
+   "question": "Tu dois afficher un taux de marge qui s'adapte aux filtres du rapport. Que crées-tu ?",
+   "code": null,
+   "options": [
+    "Une colonne calculée, dont on fera la moyenne dans le visuel",
+    "Une mesure, évaluée à la volée selon les filtres du visuel",
+    "Une table calculée, avec une ligne pour chaque filtre possible",
+    "Une colonne calculée, dont on fera la somme dans le visuel"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Un ratio doit être recalculé au niveau d'agrégation affiché : DIVIDE([Marge], [Ventes]). La moyenne des taux par ligne donne un résultat faux, car elle ignore les volumes. La colonne calculée, stockée à l'actualisation, sert surtout à filtrer ou regrouper."
+  },
+  {
+   "id": 77,
+   "theme": "Qualité et engineering",
+   "notion": "Revue de PR",
+   "level": "Essentiel",
+   "question": "Que vérifies-tu en priorité lors d'une revue de PR ?",
+   "code": null,
+   "options": [
+    "Que le code est intégré le jour même, quitte à corriger les défauts après la fusion",
+    "Que le code répond au besoin, est testé, lisible et sans régression ni secret exposé",
+    "Que le code a été écrit par un développeur expérimenté et fonctionne sur son poste",
+    "Que le code respecte l'indentation, le nommage et le nombre de lignes par fichier"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Dans l'ordre : le besoin et la logique, les cas limites, les tests, la performance (shuffles, collect()), l'idempotence, la sécurité, l'impact sur l'aval. Le style est l'affaire des outils automatiques (Ruff, Black, SQLFluff) dans la CI."
+  },
+  {
+   "id": 78,
+   "theme": "Qualité et engineering",
+   "notion": "Revue de PR",
+   "level": "Confirmé",
+   "question": "Quels points de cette PR signales-tu ? (plusieurs réponses)",
+   "code": "cle = \"sk-1234-prod\"\nlignes = spark.table(\"prod.ventes.tickets\").collect()\ndf = enrichir(lignes, cle)\ndf.write.mode(\"append\").saveAsTable(\"prod.ventes.enrichi\")",
+   "options": [
+    "Le mode append crée des doublons en cas de relance",
+    "Le secret est écrit en clair dans le code",
+    "spark.table() ne permet pas de lire une table Delta",
+    "collect() ramène toute la table sur le driver"
+   ],
+   "answer": [
+    "A",
+    "B",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Corrections : dbutils.secrets.get(…) et renouveler le secret exposé, rester en DataFrame distribué, écrire de façon idempotente (MERGE ou replaceWhere). spark.table() est parfaitement correct."
+  },
+  {
+   "id": 79,
+   "theme": "Qualité et engineering",
+   "notion": "Organisation du code",
+   "level": "Essentiel",
+   "question": "Comment organises-tu un projet data pour qu'il soit testable et déployable ?",
+   "code": null,
+   "options": [
+    "Un notebook par développeur, avec une copie du code commun dans chacun d'entre eux",
+    "Des fonctions pures dans des modules, avec entrées/sorties et configuration séparées",
+    "Un notebook unique par projet, avec les paramètres modifiés à la main avant chaque run",
+    "Des fonctions qui lisent et écrivent les tables, avec les chemins de production en dur"
+   ],
+   "answer": [
+    "B"
+   ],
+   "multiple": false,
+   "explanation": "Par exemple : src/ (lecture, transformations, écriture), tests/, configuration par environnement, bundle de déploiement, CI. Isoler la logique métier des lectures et écritures permet de la tester sans accès aux tables."
+  },
+  {
+   "id": 80,
+   "theme": "Qualité et engineering",
+   "notion": "Tests unitaires",
+   "level": "Essentiel",
+   "question": "Comment testes-tu unitairement une transformation PySpark ?",
+   "code": null,
+   "options": [
+    "Petit DataFrame créé dans le test, appel de la fonction, comparaison au résultat attendu",
+    "Lecture de la table de production, appel de la fonction, contrôle visuel de quelques lignes",
+    "Exécution du job complet en production, puis vérification de son statut dans l'interface",
+    "Exécution du job complet en recette, puis comparaison de sa durée avec celle de la veille"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Avec pytest, une SparkSession en fixture et assertDataFrameEqual (pyspark.testing). Un test unitaire est rapide, isolé et déterministe ; il couvre aussi les cas limites : NULL, doublons, table vide. Le job complet relève du test d'intégration."
+  },
+  {
+   "id": 81,
+   "theme": "Qualité et engineering",
+   "notion": "Tests unitaires",
+   "level": "Confirmé",
+   "question": "Cette fonction est difficile à tester. Quelle modification l'améliore le plus ?",
+   "code": "def tickets_du_jour():\n    df = spark.table(\"prod.ventes.tickets\")\n    return df.filter(F.col(\"jour\") == date.today())",
+   "options": [
+    "Lui passer le DataFrame et la date en paramètres, et sortir la lecture",
+    "La découper en deux notebooks, et les enchaîner avec dbutils.notebook.run",
+    "Ajouter un try/except autour du code, et renvoyer None en cas d'erreur",
+    "Ajouter un cache() après la lecture, et un count() avant le return"
+   ],
+   "answer": [
+    "A"
+   ],
+   "multiple": false,
+   "explanation": "Dépendre d'une table et de la date du jour rend le test non isolé et non déterministe. Avec def tickets_du_jour(df, jour), il suffit de fournir des données et une date fixes. C'est aussi ce qui rend un rattrapage possible."
+  },
+  {
+   "id": 82,
+   "theme": "Qualité et engineering",
+   "notion": "ACID",
+   "level": "Essentiel",
+   "question": "Un job plante au milieu d'une écriture Delta. Que voient les lecteurs, et grâce à quelle propriété ?",
+   "code": null,
+   "options": [
+    "Une table vide, grâce à la cohérence",
+    "Une table verrouillée, grâce à l'isolation",
+    "Les lignes déjà écrites, grâce à la durabilité",
+    "La version précédente intacte, grâce à l'atomicité"
+   ],
+   "answer": [
+    "D"
+   ],
+   "multiple": false,
+   "explanation": "Tout ou rien : tant que le commit n'est pas inscrit dans le journal, les fichiers déjà écrits sont invisibles (VACUUM les nettoiera). Les autres lettres : Cohérence (contraintes et schéma respectés), Isolation (transactions concurrentes), Durabilité (un commit est définitif)."
+  },
+  {
+   "id": 83,
+   "theme": "Qualité et engineering",
+   "notion": "Gestion de la concurrence",
+   "level": "Confirmé",
+   "question": "Comment Delta gère-t-il deux écritures simultanées sur la même table ?",
+   "code": null,
+   "options": [
+    "Par dernier arrivé : le second commit écrase le premier, sans aucune vérification",
+    "Par verrou exclusif : le second attend que le premier ait libéré la table pour démarrer",
+    "Par contrôle optimiste : chacun écrit, puis les conflits sont vérifiés au moment du commit",
+    "Par file d'attente : le driver exécute les écritures une par une, selon leur priorité"
+   ],
+   "answer": [
+    "C"
+   ],
+   "multiple": false,
+   "explanation": "Chaque écrivain part d'une version, écrit ses fichiers, puis tente le commit. Si un autre commit est passé entre-temps sans conflit réel, l'opération se valide ; sinon elle échoue avec une exception de concurrence. Les lecteurs ne sont pas bloqués : ils voient un snapshot cohérent."
+  },
+  {
+   "id": 84,
+   "theme": "Qualité et engineering",
+   "notion": "Gestion de la concurrence",
+   "level": "Expert",
+   "question": "Deux jobs font un MERGE sur la même table, chacun pour un pays, et échouent avec ConcurrentAppendException. Que fais-tu ? (plusieurs réponses)",
+   "code": null,
+   "options": [
+    "Prévoir une relance automatique avec un délai croissant",
+    "Désactiver le journal de transactions pendant les deux MERGE",
+    "Ajouter le pays dans la condition du MERGE, avec une valeur explicite",
+    "Organiser la table par pays, pour séparer les fichiers touchés"
+   ],
+   "answer": [
+    "A",
+    "C",
+    "D"
+   ],
+   "multiple": true,
+   "explanation": "Il faut que Delta puisse prouver que les deux opérations touchent des fichiers disjoints : ON t.pays = 'FR' AND t.id = s.id, sur une table partitionnée ou en liquid clustering. La concurrence au niveau ligne, disponible avec les deletion vectors, réduit aussi ces conflits. Le journal ne se désactive pas : c'est lui qui définit la table."
+  }
+ ]
+}
