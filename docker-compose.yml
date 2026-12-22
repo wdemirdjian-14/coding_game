@@ -9,7 +9,8 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "${APP_PORT:-8780}:3000"
+      # APP_BIND=127.0.0.1 derrière un reverse proxy (VPS) ; 0.0.0.0 pour un accès direct (serveur JEMS)
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8780}:3000"
     volumes:
       - coding_game_data:/app/var
 

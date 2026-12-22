@@ -1,0 +1,111 @@
+# Publication par tag : `git tag v1.2.0 && git push github v1.2.0`
+# -> tests, puis déploiement automatique sur le VPS (https://coding.wazzz.fr) via SSH.
+#
+# Secrets du dépôt (Settings > Secrets and variables > Actions > Secrets) :
+#   VPS_HOST, VPS_USER, VPS_SSH_KEY (clé privée dédiée), VPS_PORT (optionnel, 22 par défaut)
+#   ADMIN_PASSWORD, SESSION_SECRET (obligatoires)
+#   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, NOTIFY_TO (optionnels)
+# Variables (onglet Variables) : PUBLIC_URL (défaut https://coding.wazzz.fr), APP_PORT (défaut 8780), APP_DIR (défaut /opt/coding_game)
+name: deploy
+
+on:
+  push:
+    tags: ['v*.*.*']
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL || 'https://coding.wazzz.fr' }}
+    env:
+      TAG: ${{ github.ref_name }}
+      APP_DIR: ${{ vars.APP_DIR || '/opt/coding_game' }}
+      APP_PORT: ${{ vars.APP_PORT || '8780' }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL || 'https://coding.wazzz.fr' }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+    steps:
+      - name: Vérifier les secrets
+        run: |
+          for v in ADMIN_PASSWORD SESSION_SECRET; do test -n "${!v}" || { echo "::error::Secret $v manquant"; exit 1; }; done
+          test -n "${{ secrets.VPS_HOST }}" || { echo "::error::Secret VPS_HOST manquant"; exit 1; }
+
+      - name: Préparer la connexion SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${{ secrets.VPS_PORT || '22' }}" -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          cat > ~/.ssh/config <<CFG
+          Host vps
+            HostName ${{ secrets.VPS_HOST }}
+            User ${{ secrets.VPS_USER }}
+            Port ${{ secrets.VPS_PORT || '22' }}
+            IdentityFile ~/.ssh/id_deploy
+            ServerAliveInterval 30
+          CFG
+
+      - name: Écrire la configuration (.env) sur le VPS
+        env:
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM || 'coding-game@wazzz.fr' }}
+        run: |
+          umask 077
+          {
+            printf 'ADMIN_USER=admin\n'
+            for v in ADMIN_PASSWORD SESSION_SECRET PUBLIC_URL APP_PORT NOTIFY_TO SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_FROM; do
+              printf '%s=%s\n' "$v" "${!v}"
+            done
+            printf 'APP_BIND=127.0.0.1\nTRUST_PROXY=loopback,uniquelocal\nAPP_VERSION=%s\n' "${TAG#v}"
+          } > env.prod
+          ssh vps "umask 077 && cat > '$APP_DIR/.env'" < env.prod
+          rm -f env.prod
+
+      - name: Déployer
+        run: |
+          ssh vps bash -s -- "$APP_DIR" "$TAG" "$APP_PORT" <<'REMOTE'
+          set -euo pipefail
+          APP_DIR="$1"; TAG="$2"; APP_PORT="$3"
+          cd "$APP_DIR"
+          git fetch --tags --force --prune origin
+          git checkout -f "$TAG"
+          docker compose -p coding_game build --pull
+          docker compose -p coding_game up -d --remove-orphans
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz"; then echo; echo "Déployé : $TAG"; docker image prune -f >/dev/null; exit 0; fi
+            sleep 2
+          done
+          docker logs --tail 80 coding-game
+          exit 1
+          REMOTE
+
+      - name: Vérifier l'URL publique
+        run: |
+          for i in $(seq 1 10); do curl -fsS "$PUBLIC_URL/healthz" && exit 0; sleep 3; done
+          echo "::warning::$PUBLIC_URL/healthz ne répond pas encore (DNS / proxy ?) — l'app tourne sur le VPS."

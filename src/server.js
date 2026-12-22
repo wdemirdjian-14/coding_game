@@ -15,6 +15,8 @@ const config = {
   adminPassword: env.ADMIN_PASSWORD || '',
   sessionSecret: env.SESSION_SECRET || '',
   publicUrl: env.PUBLIC_URL || '',
+  // derrière nginx + docker : 'loopback,uniquelocal' pour lire la vraie IP client
+  trustProxy: env.TRUST_PROXY || 'loopback',
   version: env.APP_VERSION || pkg.version,
   notifyTo: env.NOTIFY_TO || '',
   smtp: {

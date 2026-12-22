@@ -81,6 +81,20 @@ docker compose -p coding_game ps               # état
 docker run --rm -v coding_game_data:/d -v $PWD:/b alpine cp /d/coding-game.db /b/backup.db   # sauvegarde
 ```
 
+## Déploiement sur le VPS personnel (GitHub → https://coding.wazzz.fr)
+
+Chaque tag `vX.Y.Z` poussé sur GitHub lance `.github/workflows/deploy.yml` : tests, puis connexion SSH au VPS, `git checkout` du tag, `docker compose up -d --build`, vérification `/healthz`. L'app écoute sur `127.0.0.1:8780`, et nginx la publie en HTTPS.
+
+```bash
+git tag v1.0.1
+git push github v1.0.1
+```
+
+**Mise en place (une seule fois)**
+1. Sur le VPS : `curl -fsSL https://raw.githubusercontent.com/wdemirdjian-14/coding_game/main/deploy/setup-vps.sh | sudo bash -s -- "<clé publique de déploiement>"` (crée l'utilisateur `deploy`, clone le dépôt dans `/opt/coding_game`, configure nginx et Let's Encrypt).
+2. Secrets GitHub (*Settings > Secrets and variables > Actions*) : `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_PORT` (si différent de 22), `VPS_SSH_KEY` (clé privée), `ADMIN_PASSWORD`, `SESSION_SECRET`, et éventuellement `SMTP_*` / `NOTIFY_TO`.
+3. Le port SSH du VPS doit être joignable depuis GitHub Actions (pare-feu IONOS).
+
 ## Ajouter un questionnaire
 
 - **Depuis l'interface** : onglet *Questionnaires* > importer un `.xlsx` au format du modèle (colonnes `N°, Thème, Notion, Niveau, Question, Code ou données, Réponse A–D, Bonne(s) réponse(s), Correction`). Plusieurs bonnes réponses : `A, C`.

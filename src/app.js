@@ -11,7 +11,7 @@ const LETTERS = 'ABCDEF';
 export function createApp(db, config) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 'loopback');
+  app.set('trust proxy', config.trustProxy || 'loopback');
   app.use(express.json({ limit: '1mb' }));
 
   const now = () => Date.now();
